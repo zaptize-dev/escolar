@@ -1,0 +1,64 @@
+<div class="p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight">Dashboard</h1>
+    <p class="text-sm text-slate-400 mt-1">Visão geral da escola</p>
+  </div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between"><span class="text-xs font-medium text-slate-400 uppercase tracking-wide">Alunos</span><i data-lucide="users" class="w-5 h-5 text-indigo-400"></i></div>
+      <p class="text-3xl font-bold mt-2">{{ counts.students }}</p>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between"><span class="text-xs font-medium text-slate-400 uppercase tracking-wide">Professores</span><i data-lucide="graduation-cap" class="w-5 h-5 text-emerald-400"></i></div>
+      <p class="text-3xl font-bold mt-2">{{ counts.teachers }}</p>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between"><span class="text-xs font-medium text-slate-400 uppercase tracking-wide">Turmas</span><i data-lucide="book-open" class="w-5 h-5 text-amber-400"></i></div>
+      <p class="text-3xl font-bold mt-2">{{ counts.classes }}</p>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between"><span class="text-xs font-medium text-slate-400 uppercase tracking-wide">Notas</span><i data-lucide="clipboard-check" class="w-5 h-5 text-sky-400"></i></div>
+      <p class="text-3xl font-bold mt-2">{{ counts.grades }}</p>
+    </div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+    <h2 class="font-semibold text-lg mb-4">Últimas notas lançadas</h2>
+    <div v-if="recentGrades.length === 0" class="text-slate-500 text-sm py-4 text-center">Nenhuma nota registrada ainda.</div>
+    <table v-else class="w-full text-sm">
+      <thead><tr class="text-left text-xs text-slate-400 border-b border-slate-800"><th class="pb-2 font-medium">Aluno</th><th class="pb-2 font-medium">Disciplina</th><th class="pb-2 font-medium">Nota</th><th class="pb-2 font-medium">Data</th></tr></thead>
+      <tbody>
+        <tr v-for="g in recentGrades" :key="g.id" class="border-b border-slate-800/50 last:border-0">
+          <td class="py-2.5">{{ g.studentName }}</td>
+          <td class="py-2.5">{{ g.subject }}</td>
+          <td class="py-2.5"><span :class="g.value >= 7 ? 'text-emerald-400' : g.value >= 5 ? 'text-amber-400' : 'text-red-400'" class="font-semibold">{{ g.value }}</span></td>
+          <td class="py-2.5 text-slate-400">{{ g.date }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<script>
+  return {
+    setup() {
+      const { ref, onMounted } = Vue;
+      const counts = ref({ students: 0, teachers: 0, classes: 0, grades: 0 });
+      const recentGrades = ref([]);
+      const load = async () => {
+        try {
+          const [s, t, c, g] = await Promise.all([
+            pb.collection('students').getList(1, 1),
+            pb.collection('teachers').getList(1, 1),
+            pb.collection('classes').getList(1, 1),
+            pb.collection('grades').getList(1, 5, { sort: '-date' })
+          ]);
+          counts.value = { students: s.totalItems, teachers: t.totalItems, classes: c.totalItems, grades: g.totalItems };
+          const students = await pb.collection('students').getFullList();
+          const map = Object.fromEntries(students.map(x => [x.id, x.name]));
+          recentGrades.value = g.items.map(x => ({ ...x, studentName: map[x.student] || '—' }));
+        } catch (e) { console.error(e); }
+      };
+      onMounted(load);
+      return { counts, recentGrades };
+    }
+  };
+</script>

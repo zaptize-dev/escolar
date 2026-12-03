@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestão Escolar</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tabler/icons@3.19.0/dist/tabler-icons.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pocketbase@0.21.2/dist/pocketbase.umd.min.js"></script>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased">
+<div id="app" class="min-h-screen">
+  <!-- Sidebar -->
+  <aside v-if="!isLoginRoute" :class="sidebarCollapsed ? 'w-20' : 'w-64'" class="fixed inset-y-0 left-0 z-40 bg-slate-900 border-r border-slate-800 flex flex-col transition-all duration-300">
+    <div class="h-16 flex items-center gap-3 px-4 border-b border-slate-800">
+      <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0">
+        <i data-lucide="graduation-cap" class="w-5 h-5 text-white"></i>
+      </div>
+      <span v-show="!sidebarCollapsed" class="font-bold text-lg tracking-tight whitespace-nowrap overflow-hidden">Gestão Escolar</span>
+    </div>
+    <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+      <button v-for="item in navItems" :key="item.route" @click="navigate(item.route)"
+        :class="currentRoute===item.route ? 'bg-indigo-600/20 text-indigo-300 border-indigo-500/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white border-transparent'"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-sm font-medium transition-all">
+        <i :data-lucide="item.icon" class="w-5 h-5 shrink-0"></i>
+        <span v-show="!sidebarCollapsed" class="whitespace-nowrap overflow-hidden">{{ item.label }}</span>
+      </button>
+    </nav>
+    <div class="p-3 border-t border-slate-800">
+      <button @click="logout" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all text-sm font-medium">
+        <i data-lucide="log-out" class="w-5 h-5 shrink-0"></i>
+        <span v-show="!sidebarCollapsed">Sair</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Login full-screen -->
+  <div v-if="isLoginRoute" class="min-h-screen">
+    <div v-if="isLoadingView" class="flex items-center justify-center h-screen"><div class="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div></div>
+    <component :is="currentView" v-else></component>
+  </div>
+
+  <!-- Main -->
+  <div v-if="!isLoginRoute" :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'" class="transition-all duration-300 min-h-screen flex flex-col">
+    <header class="h-16 border-b border-slate-800 bg-slate-900/60 backdrop-blur flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30">
+      <button @click="toggleSidebar" class="p-2 rounded-lg hover:bg-slate-800 text-slate-300 transition-colors">
+        <i data-lucide="panel-left" class="w-5 h-5"></i>
+      </button>
+      <div class="flex items-center gap-3">
+        <span class="text-sm text-slate-400 hidden sm:block">{{ currentUser?.email || '' }}</span>
+        <div class="w-9 h-9 rounded-full bg-indigo-600 flex items-center justify-center text-sm font-bold text-white">{{ initials }}</div>
+      </div>
+    </header>
+    <main :class="isLoginRoute ? 'flex-1' : 'flex-1'">
+      <div v-if="isLoadingView" class="flex items-center justify-center h-64">
+        <div class="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+      <component :is="currentView" v-else></component>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div v-if="toast.show" :class="toast.type==='error' ? 'bg-red-600' : 'bg-emerald-600'" class="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl text-white text-sm font-medium shadow-2xl flex items-center gap-2">
+    <i :data-lucide="toast.type==='error' ? 'alert-circle' : 'check-circle-2'" class="w-5 h-5"></i>
+    {{ toast.message }}
+  </div>
+</div>
+<script src="/js/app.js"></script>
+</body>
+</html>

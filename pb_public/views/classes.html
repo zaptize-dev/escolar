@@ -1,0 +1,62 @@
+<div class="p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div><h1 class="text-2xl font-bold tracking-tight">Turmas</h1><p class="text-sm text-slate-400 mt-1">Turmas e níveis</p></div>
+    <button @click="openCreate" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition-all"><i data-lucide="plus" class="w-4 h-4"></i> Nova Turma</button>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div v-for="c in classes" :key="c.id" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 transition-colors">
+      <div class="flex items-start justify-between">
+        <div><h3 class="font-semibold text-lg">{{ c.name }}</h3><p class="text-sm text-slate-400 mt-1">{{ c.level }}</p></div>
+        <button @click="remove(c)" class="text-slate-500 hover:text-red-400 transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-500 mt-3">Professor: {{ teacherName(c.teacher) }}</p>
+    </div>
+    <div v-if="!loading && classes.length === 0" class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center text-slate-500">Nenhuma turma cadastrada.</div>
+  </div>
+  <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6">
+      <h2 class="text-lg font-semibold mb-4">Nova Turma</h2>
+      <form @submit.prevent="save" class="space-y-4">
+        <div><label class="block text-xs font-medium text-slate-300 mb-1.5">Nome</label><input v-model="form.name" required class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" /></div>
+        <div><label class="block text-xs font-medium text-slate-300 mb-1.5">Nível</label>
+          <select v-model="form.level" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+            <option v-for="l in levels" :key="l" :value="l">{{ l }}</option>
+          </select></div>
+        <div><label class="block text-xs font-medium text-slate-300 mb-1.5">Professor</label>
+          <select v-model="form.teacher" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+            <option value="">— Sem professor —</option>
+            <option v-for="t in teachers" :key="t.id" :value="t.id">{{ t.name }}</option>
+          </select></div>
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" @click="showModal=false" class="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 text-sm hover:bg-slate-800">Cancelar</button>
+          <button type="submit" :disabled="saving" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium disabled:opacity-50">{{ saving ? 'Salvando...' : 'Salvar' }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+  return {
+    setup() {
+      const { ref, onMounted, nextTick } = Vue;
+      const classes = ref([]); const teachers = ref([]); const loading = ref(true);
+      const showModal = ref(false); const saving = ref(false);
+      const levels = ['1º Ano', '2º Ano', '3º Ano', '4º Ano', '5º Ano'];
+      const form = ref({ name: '', level: '1º Ano', teacher: '' });
+      const teacherName = (id) => (teachers.value.find(t => t.id === id) || {}).name || '—';
+      const load = async () => { loading.value = true; try { [classes.value, teachers.value] = await Promise.all([pb.collection('classes').getFullList({ sort: 'name' }), pb.collection('teachers').getFullList()]); } catch (e) { window.showToast('Erro ao carregar.', 'error'); } loading.value = false; nextTick(() => window.lucide && window.lucide.createIcons()); };
+      const openCreate = () => { form.value = { name: '', level: '1º Ano', teacher: '' }; showModal.value = true; };
+      const save = async () => {
+        saving.value = true;
+        try {
+          const data = { name: form.value.name, level: form.value.level, status: 'active' };
+          if (form.value.teacher) data.teacher = form.value.teacher;
+          await pb.collection('classes').create(data); showModal.value = false; window.showToast('Turma criada!'); await load();
+        } catch (e) { window.showToast(e.message || 'Erro ao criar.', 'error'); } finally { saving.value = false; }
+      };
+      const remove = async (c) => { if (!confirm(`Excluir ${c.name}?`)) return; try { await pb.collection('classes').delete(c.id); window.showToast('Excluído.'); await load(); } catch (e) { window.showToast('Erro ao excluir.', 'error'); } };
+      onMounted(load);
+      return { classes, teachers, loading, showModal, saving, form, levels, teacherName, openCreate, save, remove };
+    }
+  };
+</script>

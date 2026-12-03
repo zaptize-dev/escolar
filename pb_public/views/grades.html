@@ -1,0 +1,71 @@
+<div class="p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div><h1 class="text-2xl font-bold tracking-tight">Notas</h1><p class="text-sm text-slate-400 mt-1">Lançamento de notas por aluno</p></div>
+    <button @click="openCreate" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition-all"><i data-lucide="plus" class="w-4 h-4"></i> Lançar Nota</button>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead><tr class="text-left text-xs text-slate-400 uppercase tracking-wide border-b border-slate-800"><th class="px-5 py-3 font-medium">Aluno</th><th class="px-5 py-3 font-medium">Disciplina</th><th class="px-5 py-3 font-medium">Nota</th><th class="px-5 py-3 font-medium">Período</th><th class="px-5 py-3 font-medium">Data</th><th class="px-5 py-3 font-medium text-right">Ações</th></tr></thead>
+      <tbody>
+        <tr v-for="g in grades" :key="g.id" class="border-b border-slate-800/60 last:border-0 hover:bg-slate-800/30">
+          <td class="px-5 py-3 font-medium">{{ studentName(g.student) }}</td>
+          <td class="px-5 py-3 text-slate-300">{{ g.subject }}</td>
+          <td class="px-5 py-3"><span :class="g.value >= 7 ? 'text-emerald-400' : g.value >= 5 ? 'text-amber-400' : 'text-red-400'" class="font-bold">{{ g.value }}</span></td>
+          <td class="px-5 py-3 text-slate-400">{{ g.term }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ g.date }}</td>
+          <td class="px-5 py-3 text-right"><button @click="remove(g)" class="text-slate-400 hover:text-red-400 transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+        </tr>
+        <tr v-if="!loading && grades.length === 0"><td colspan="6" class="px-5 py-10 text-center text-slate-500">Nenhuma nota registrada.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6">
+      <h2 class="text-lg font-semibold mb-4">Lançar Nota</h2>
+      <form @submit.prevent="save" class="space-y-4">
+        <div><label class="block text-xs font-medium text-slate-300 mb-1.5">Aluno</label>
+          <select v-model="form.student" required class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+            <option value="">Selecione...</option>
+            <option v-for="s in students" :key="s.id" :value="s.id">{{ s.name }}</option>
+          </select></div>
+        <div><label class="block text-xs font-medium text-slate-300 mb-1.5">Disciplina</label><input v-model="form.subject" required class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" /></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-medium text-slate-300 mb-1.5">Nota</label><input v-model.number="form.value" type="number" min="0" max="10" step="0.1" required class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" /></div>
+          <div><label class="block text-xs font-medium text-slate-300 mb-1.5">Período</label><input v-model="form.term" required placeholder="1º Bim" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" /></div>
+        </div>
+        <div><label class="block text-xs font-medium text-slate-300 mb-1.5">Data</label><input v-model="form.date" type="date" required class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" /></div>
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" @click="showModal=false" class="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 text-sm hover:bg-slate-800">Cancelar</button>
+          <button type="submit" :disabled="saving" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium disabled:opacity-50">{{ saving ? 'Salvando...' : 'Salvar' }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+  return {
+    setup() {
+      const { ref, onMounted, nextTick } = Vue;
+      const grades = ref([]); const students = ref([]); const loading = ref(true);
+      const showModal = ref(false); const saving = ref(false);
+      const form = ref({ student: '', subject: '', value: 0, term: '', date: new Date().toISOString().slice(0, 10) });
+      const studentName = (id) => (students.value.find(s => s.id === id) || {}).name || '—';
+      const load = async () => {
+        loading.value = true;
+        try {
+          [grades.value, students.value] = await Promise.all([pb.collection('grades').getFullList({ sort: '-date' }), pb.collection('students').getFullList()]);
+        } catch (e) { window.showToast('Erro ao carregar.', 'error'); }
+        loading.value = false; nextTick(() => window.lucide && window.lucide.createIcons());
+      };
+      const openCreate = () => { form.value = { student: '', subject: '', value: 0, term: '', date: new Date().toISOString().slice(0, 10) }; showModal.value = true; };
+      const save = async () => {
+        saving.value = true;
+        try { await pb.collection('grades').create({ ...form.value }); showModal.value = false; window.showToast('Nota lançada!'); await load(); }
+        catch (e) { window.showToast(e.message || 'Erro ao salvar.', 'error'); } finally { saving.value = false; }
+      };
+      const remove = async (g) => { if (!confirm('Excluir esta nota?')) return; try { await pb.collection('grades').delete(g.id); window.showToast('Excluído.'); await load(); } catch (e) { window.showToast('Erro ao excluir.', 'error'); } };
+      onMounted(load);
+      return { grades, students, loading, showModal, saving, form, studentName, openCreate, save, remove };
+    }
+  };
+</script>

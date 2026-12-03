@@ -1,0 +1,10 @@
+/escolar
+*.log
+/tmp
+/pb_data
+.env
+.env.local
+node_modules/
+.blackink-deploy.json
+__pycache__/
+.DS_Store
